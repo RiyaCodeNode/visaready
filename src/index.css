@@ -1,0 +1,27 @@
+:root {
+  --navy: #14325c;
+  --navy-2: #22477a;
+  --gold: #f2b84b;
+  --paper: #f7f4ee;
+  --card: #ffffff;
+  --ink: #1c2330;
+  --muted: #5d6676;
+  --line: #e4ded3;
+  --ok: #1f7a4d;
+  --ok-bg: #e7f4ec;
+  --warn: #8a5a00;
+  --warn-bg: #fdf3dc;
+  --bad: #a3271f;
+  --bad-bg: #fbe8e6;
+  --radius: 14px;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; color: var(--navy); margin: 0; line-height: 1.15; }
+button, input, select { font: inherit; }
+a { color: var(--navy-2); }
