@@ -6,7 +6,7 @@ import {
 import './App.css'
 
 // Paste a Google Form link here to collect tester feedback (leave empty to hide the button)
-const FEEDBACK_URL = ''
+const FEEDBACK_URL = 'https://forms.gle/AK3R6iYBdeQaW9uQ6'
 
 const STORAGE_KEY = 'visaready:v1'
 const emptyState = {
@@ -25,14 +25,40 @@ function load() {
   }
 }
 
+// Each step gets its own URL so Vercel Web Analytics shows a funnel on the free plan
+const PATHS = { home: '/', trip: '/trip', people: '/travellers', checklist: '/checklist' }
+function stepFromPath(path, s) {
+  const step = Object.keys(PATHS).find((k) => PATHS[k] === path) || (path === '/ready' ? 'checklist' : null)
+  if (!step) return s.step
+  if (step === 'checklist' && !(s.people.length && s.trip.departure)) return s.trip.country ? 'people' : 'trip'
+  if (step === 'people' && !s.trip.country) return 'trip'
+  return step
+}
+function setPath(path) {
+  if (window.location.pathname !== path) window.history.pushState({}, '', path)
+}
+
 const uid = () => Math.random().toString(36).slice(2, 9)
 const newPerson = () => ({
   id: uid(), name: '', profile: 'employed', age: '', withBothParents: 'yes', passportExpiry: '', ukExpiry: '',
 })
 
 export default function App() {
-  const [state, setState] = useState(load)
+  const [state, setState] = useState(() => {
+    const s = load()
+    return { ...s, step: stepFromPath(window.location.pathname, s) }
+  })
   const { step, trip, people, checked } = state
+
+  useEffect(() => {
+    if (!(step === 'checklist' && window.location.pathname === '/ready')) setPath(PATHS[step])
+  }, [step])
+
+  useEffect(() => {
+    const onPop = () => setState((s) => ({ ...s, step: stepFromPath(window.location.pathname, s) }))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch { /* storage unavailable */ }
@@ -273,7 +299,10 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
   const pct = total ? Math.round((done / total) * 100) : 0
   const allReady = done === total && total > 0
 
-  useEffect(() => { if (allReady) track('all_ready', { travellers: people.length }) }, [allReady, people.length])
+  useEffect(() => {
+    if (allReady) { track('all_ready', { travellers: people.length }); setPath('/ready') }
+    else setPath('/checklist')
+  }, [allReady, people.length])
 
   const toggle = (section, doc) => {
     const key = `${section.key}:${doc.id}`
@@ -300,7 +329,9 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
           </div>
         </div>
         {allReady ? (
-          <div className="banner ok"><strong>Appointment-ready.</strong> Every document is ticked. Print this summary and take it with your folder.</div>
+          <div className="banner ok"><strong>Appointment-ready.</strong> Every document is ticked. Print this summary and take it with your folder.
+            {FEEDBACK_URL && <> {' '}<a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')}>Tell us how it went →</a></>}
+          </div>
         ) : (
           <p className="progress-text">{done} of {total} documents ready</p>
         )}
@@ -311,6 +342,7 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
           <button className="link" onClick={onEditTrip}>Edit trip</button>
           <button className="link" onClick={onEditPeople}>Edit travellers</button>
           <button className="link danger" onClick={onStartOver}>Start over</button>
+          {FEEDBACK_URL && <a className="link" href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')}>Give feedback</a>}
         </div>
         <nav className="jump no-print">
           {sections.map((s) => (
