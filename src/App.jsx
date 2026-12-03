@@ -186,7 +186,7 @@ function TripStep({ trip, onChange, onNext }) {
   return (
     <section className="card step">
       <h2>Your trip</h2>
-      <Field label="Main destination country" hint="Apply to the country where you spend the most nights. If it’s equal, the country you enter first.">
+      <Field label="Main destination country" hint="Apply to the country that is the main purpose of your trip, usually where you spend the most nights. If no country stands out, the one you enter first.">
         <select value={trip.country} onChange={upd('country')}>
           <option value="">Choose a country</option>
           {COUNTRIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -208,6 +208,11 @@ function TripStep({ trip, onChange, onNext }) {
           <label><input type="radio" name="payer" value="sponsor" checked={trip.payer === 'sponsor'} onChange={upd('payer')} /> Someone else is sponsoring us</label>
         </div>
       </fieldset>
+      {!valid && (
+        <p className="hint-next">
+          To continue: {[!trip.country && 'choose a country', !trip.departure && 'add a departure date', !trip.returnDate && 'add a return date'].filter(Boolean).join(', ') || 'check your dates'}.
+        </p>
+      )}
       <div className="actions">
         <span />
         <button className="btn primary" disabled={!valid} onClick={onNext}>Next: add travellers</button>
@@ -270,6 +275,7 @@ function PeopleStep({ people, onChange, onBack, onNext }) {
         </div>
       ))}
       <button className="btn ghost add" onClick={() => onChange([...people, newPerson()])}>+ Add another traveller</button>
+      {!valid && people.length > 0 && <p className="hint-next">To continue: add a first name for every traveller, and an age for each child.</p>}
       <div className="actions">
         <button className="btn ghost" onClick={onBack}>Back</button>
         <button className="btn primary" disabled={!valid} onClick={onNext}>Build my checklist</button>
@@ -283,7 +289,7 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
   const timeline = tripTimeline(trip)
 
   const sections = useMemo(() => [
-    { key: 'trip', title: 'Shared trip documents', subtitle: 'One set for the whole family', docs: tripDocs(trip) },
+    { key: 'trip', title: 'Shared trip evidence', subtitle: 'Prepared once for the family. Check how many copies each applicant needs.', docs: tripDocs(trip) },
     ...people.map((p) => ({
       key: p.id,
       title: p.name,
