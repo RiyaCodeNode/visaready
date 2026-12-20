@@ -80,6 +80,7 @@ export function personDocs(person) {
     child: [
       { id: 'birth', title: 'Full birth certificate', detail: 'Showing both parents’ names (with translation if not in English).' },
       { id: 'parents_ids', title: 'Copies of both parents’ passports and UK status', detail: 'Photo pages and eVisa printouts for both parents.' },
+      { id: 'parents_money', title: 'Copies of parents’ payslips and bank statements', detail: 'The child’s folder needs its own printed copies of the paying parent’s last 3 payslips and bank statements — the same papers as in the parent’s folder.' },
       { id: 'school', title: 'School letter', detail: 'Confirms the child is enrolled. Often requested — useful to bring.' },
     ],
   }
