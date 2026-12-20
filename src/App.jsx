@@ -27,7 +27,11 @@ function load() {
 
 // Each step gets its own URL so Vercel Web Analytics shows a funnel on the free plan
 const PATHS = { home: '/', trip: '/trip', people: '/travellers', checklist: '/checklist' }
+// Channel links like /go/whatsapp-group open the home page but keep their own address,
+// so the free Vercel Analytics plan shows visits per channel in the Pages list
+const isChannel = (path) => path.startsWith('/go/')
 function stepFromPath(path, s) {
+  if (isChannel(path)) return 'home'
   const step = Object.keys(PATHS).find((k) => PATHS[k] === path) || (path === '/ready' ? 'checklist' : null)
   if (!step) return s.step
   if (step === 'checklist' && !(s.people.length && s.trip.departure)) return s.trip.country ? 'people' : 'trip'
@@ -51,7 +55,9 @@ export default function App() {
   const { step, trip, people, checked } = state
 
   useEffect(() => {
-    if (!(step === 'checklist' && window.location.pathname === '/ready')) setPath(PATHS[step])
+    const path = window.location.pathname
+    if (step === 'home' && isChannel(path)) return
+    if (!(step === 'checklist' && path === '/ready')) setPath(PATHS[step])
   }, [step])
 
   useEffect(() => {
@@ -299,11 +305,19 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
     })),
   ], [trip, people])
 
+  // On phones, document details start collapsed so the checklist is a short list of titles
+  const [open, setOpen] = useState({})
   const count = (s) => s.docs.filter((d) => checked[`${s.key}:${d.id}`]).length
   const total = sections.reduce((n, s) => n + s.docs.length, 0)
   const done = sections.reduce((n, s) => n + count(s), 0)
   const pct = total ? Math.round((done / total) * 100) : 0
-  const allReady = done === total && total > 0
+  const allTicked = done === total && total > 0
+  // A traveller with a blocking date problem (e.g. passport expires too soon) is never "ready"
+  const blocked = sections.filter((s) => s.checks?.some((c) => c.status === 'bad'))
+  const tripBlocked = timeline?.status === 'bad'
+  const problemCount = blocked.length + (tripBlocked ? 1 : 0)
+  const allReady = allTicked && problemCount === 0
+  const sectionReady = (s) => count(s) === s.docs.length && !s.checks?.some((c) => c.status === 'bad')
 
   useEffect(() => {
     if (allReady) { track('all_ready', { travellers: people.length }); setPath('/ready') }
@@ -334,12 +348,19 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
             <span>{pct}%</span>
           </div>
         </div>
+        {allTicked && !allReady && (
+          <div className="banner bad">
+            <strong>All documents ticked, {problemCount} date problem{problemCount > 1 ? 's' : ''} to fix</strong> before your appointment
+            {blocked.length > 0 && <>: {blocked.map((s, i) => <span key={s.key}>{i > 0 && ', '}<a href={`#sec-${s.key}`}>{s.title}</a></span>)}</>}
+            {tripBlocked && <>{blocked.length > 0 ? ' and ' : ': '}the application date</>}.
+          </div>
+        )}
         {allReady ? (
           <div className="banner ok"><strong>Appointment-ready.</strong> Every document is ticked. Print this summary and take it with your folder.
             {FEEDBACK_URL && <> {' '}<a href={FEEDBACK_URL} target="_blank" rel="noreferrer" onClick={() => track('feedback_clicked')}>Tell us how it went →</a></>}
           </div>
-        ) : (
-          <p className="progress-text">{done} of {total} documents ready</p>
+        ) : !allTicked && (
+          <p className="progress-text">{done} of {total} documents ready{problemCount > 0 && ` · ${problemCount} date problem${problemCount > 1 ? 's' : ''} to fix`}</p>
         )}
         {timeline && <div className={`banner ${timeline.status}`}>{timeline.message}</div>}
         <div className="summary-actions no-print">
@@ -352,7 +373,7 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
         </div>
         <nav className="jump no-print">
           {sections.map((s) => (
-            <a key={s.key} href={`#sec-${s.key}`} className={count(s) === s.docs.length ? 'complete' : ''}>
+            <a key={s.key} href={`#sec-${s.key}`} className={sectionReady(s) ? 'complete' : s.checks?.some((c) => c.status === 'bad') ? 'blocked' : ''}>
               {s.key === 'trip' ? 'Shared' : s.title} <span>{count(s)}/{s.docs.length}</span>
             </a>
           ))}
@@ -361,7 +382,8 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
 
       {sections.map((s) => {
         const c = count(s)
-        const complete = c === s.docs.length
+        const complete = sectionReady(s)
+        const ticked = c === s.docs.length
         return (
           <div className="card section" id={`sec-${s.key}`} key={s.key}>
             <div className="section-head">
@@ -369,22 +391,30 @@ function Checklist({ trip, people, checked, onToggle, onEditTrip, onEditPeople, 
                 <h3>{s.title}</h3>
                 <p className="muted">{s.subtitle}</p>
               </div>
-              <span className={`pill ${complete ? 'complete' : ''}`}>{complete ? 'Ready ✓' : `${c}/${s.docs.length}`}</span>
+              <span className={`pill ${complete ? 'complete' : ticked ? 'blocked' : ''}`}>{complete ? 'Ready ✓' : ticked ? 'Fix date ⚠' : `${c}/${s.docs.length}`}</span>
             </div>
             {s.checks?.map((ch, i) => <div key={i} className={`banner small ${ch.status}`}>{ch.text}</div>)}
             <ul className="docs">
               {s.docs.map((d) => {
                 const key = `${s.key}:${d.id}`
                 return (
-                  <li key={d.id} className={checked[key] ? 'checked' : ''}>
-                    <label>
-                      <input type="checkbox" checked={!!checked[key]} onChange={() => toggle(s, d)} />
-                      <span className="box" aria-hidden />
-                      <span className="doc-text">
-                        <strong>{d.title}</strong>
-                        <span>{d.detail}</span>
-                      </span>
-                    </label>
+                  <li key={d.id} className={`${checked[key] ? 'checked' : ''} ${open[key] ? 'open' : ''}`}>
+                    <div className="doc-row">
+                      <label>
+                        <input type="checkbox" checked={!!checked[key]} onChange={() => toggle(s, d)} />
+                        <span className="box" aria-hidden />
+                        <strong className="doc-title">{d.title}</strong>
+                      </label>
+                      <button
+                        className="more"
+                        aria-expanded={!!open[key]}
+                        aria-label={`${open[key] ? 'Hide' : 'Show'} details for ${d.title}`}
+                        onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
+                      >
+                        {open[key] ? 'Hide' : 'Details'}
+                      </button>
+                    </div>
+                    <p className="doc-detail">{d.detail}</p>
                   </li>
                 )
               })}
