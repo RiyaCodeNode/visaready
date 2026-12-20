@@ -92,7 +92,14 @@ export default function App() {
         {step === 'home' && (
           <Home
             hasTrip={people.length > 0}
-            onStart={() => { track('trip_started'); go('trip') }}
+            onStart={() => {
+              // A returning visitor starting again gets a clean slate, after confirming
+              if (people.length > 0) {
+                if (!window.confirm('Start a new trip? This clears your saved checklist and ticks.')) return
+                track('trip_started'); setState({ ...emptyState, step: 'trip' }); return
+              }
+              track('trip_started'); go('trip')
+            }}
             onResume={() => go('checklist')}
           />
         )}
@@ -161,8 +168,14 @@ function Home({ hasTrip, onStart, onResume }) {
           parents, children, dependants — and checks your dates, so a missing payslip doesn’t cost you a second visit.
         </p>
         <div className="hero-actions">
-          <button className="btn primary" onClick={onStart}>Start my checklist</button>
-          {hasTrip && <button className="btn ghost" onClick={onResume}>Continue my trip</button>}
+          {hasTrip ? (
+            <>
+              <button className="btn primary" onClick={onResume}>Continue my trip</button>
+              <button className="btn ghost" onClick={onStart}>Start a new trip</button>
+            </>
+          ) : (
+            <button className="btn primary" onClick={onStart}>Start my checklist</button>
+          )}
         </div>
         <p className="small">Free · no sign-up · takes about 3 minutes</p>
       </div>
