@@ -56,7 +56,7 @@ export function personDocs(person) {
 
   const byProfile = {
     employed: [
-      { id: 'emp_letter', title: 'Employer letter', detail: 'On company letterhead: your role, salary, start date, approved leave dates and confirmation you will return to work.' },
+      { id: 'emp_letter', title: 'Employer letter (recently dated)', detail: 'On company letterhead: your role, salary, start date, approved leave dates and confirmation you will return to work. Get it dated close to your appointment — some consulates only accept letters issued in the last 30 days.' },
       { id: 'payslips', title: 'Last 3 payslips', detail: 'Most recent three months.' },
       { id: 'bank', title: 'Last 3 months’ bank statements', detail: 'Stamped or downloaded statements showing salary credits and enough funds for the trip.' },
     ],
